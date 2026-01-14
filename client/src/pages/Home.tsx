@@ -169,6 +169,84 @@ export default function Home() {
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
+              className="bg-[#2B2D31] rounded-xl p-6 border border-[#1E1F22] shadow-sm mb-8"
+            >
+              <div className="flex items-center gap-3 mb-6">
+                <Globe className="w-6 h-6 text-primary" />
+                <h2 className="text-xl font-bold text-white font-display">Bot Presence Control</h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Status</Label>
+                    <Select value={status} onValueChange={setStatus}>
+                      <SelectTrigger className="bg-[#1E1F22] border-[#1E1F22]">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#313338] border-[#1E1F22] text-white">
+                        <SelectItem value="online">Online (متصل)</SelectItem>
+                        <SelectItem value="idle">Idle (خامل/وضع النوم)</SelectItem>
+                        <SelectItem value="dnd">Do Not Disturb (عدم الإزعاج)</SelectItem>
+                        <SelectItem value="invisible">Offline (غير متصل)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Activity Type</Label>
+                    <Select value={activityType} onValueChange={setActivityType}>
+                      <SelectTrigger className="bg-[#1E1F22] border-[#1E1F22]">
+                        <SelectValue placeholder="Select activity type" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#313338] border-[#1E1F22] text-white">
+                        <SelectItem value="0">Playing (يلعب)</SelectItem>
+                        <SelectItem value="3">Watching (يشاهد)</SelectItem>
+                        <SelectItem value="2">Listening (يستمع)</SelectItem>
+                        <SelectItem value="1">Streaming (بث مباشر)</SelectItem>
+                        <SelectItem value="5">Competing (يتنافس)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Activity Text (Description)</Label>
+                    <Input 
+                      value={activityText} 
+                      onChange={(e) => setActivityText(e.target.value)}
+                      placeholder="e.g. your orders"
+                      className="bg-[#1E1F22] border-[#1E1F22]"
+                    />
+                  </div>
+
+                  {activityType === "1" && (
+                    <div className="space-y-2">
+                      <Label>Streaming URL (Twitch/YouTube)</Label>
+                      <Input 
+                        value={activityUrl} 
+                        onChange={(e) => setActivityUrl(e.target.value)}
+                        placeholder="https://twitch.tv/..."
+                        className="bg-[#1E1F22] border-[#1E1F22]"
+                      />
+                    </div>
+                  )}
+
+                  <Button 
+                    onClick={() => presenceMutation.mutate({ status, activityType, activityText, activityUrl })}
+                    disabled={presenceMutation.isPending}
+                    className="w-full bg-primary hover:bg-primary/90 mt-4"
+                  >
+                    {presenceMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update Presence"}
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
               className="bg-[#2B2D31] rounded-xl p-6 border border-[#1E1F22] shadow-sm"
             >
               <div className="flex items-center justify-between mb-6">
