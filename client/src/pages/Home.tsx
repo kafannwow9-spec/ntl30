@@ -11,10 +11,12 @@ import {
   Ban,
   UserX,
   Plus,
-  Trash2
+  Trash2,
+  Gamepad2,
+  Globe
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Dialog,
   DialogContent,
@@ -25,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { BotBlacklist } from "@shared/schema";
 
@@ -35,12 +38,42 @@ export default function Home() {
   const [reason, setReason] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
+  // Presence State
+  const [status, setStatus] = useState("online");
+  const [activityType, setActivityType] = useState("0");
+  const [activityText, setActivityText] = useState("");
+  const [activityUrl, setActivityUrl] = useState("");
+
   const { data: stats, isLoading: statsLoading } = useQuery<any>({
     queryKey: ["/api/stats"],
   });
 
+  useEffect(() => {
+    if (stats?.presence) {
+      setStatus(stats.presence.status);
+      setActivityType(stats.presence.activityType);
+      setActivityText(stats.presence.activityText);
+      setActivityUrl(stats.presence.activityUrl || "");
+    }
+  }, [stats?.presence]);
+
   const { data: botBlacklist, isLoading: blacklistLoading } = useQuery<BotBlacklist[]>({
     queryKey: ["/api/blacklist/bot"],
+  });
+
+  const presenceMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch("/api/bot/presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update presence");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Success", description: "Bot presence updated successfully" });
+    },
   });
 
   const addMutation = useMutation({

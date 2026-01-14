@@ -59,6 +59,10 @@ export interface IStorage {
   // Boost
   setBoostChannel(guildId: string, channelId: string): Promise<void>;
   getBoostChannel(guildId: string): Promise<string | undefined>;
+  
+  // Bot Presence/Status
+  setBotPresence(status: string, activityType: string, activityText: string, activityUrl?: string): Promise<void>;
+  getBotPresence(): Promise<{ status: string; activityType: string; activityText: string; activityUrl?: string }>;
 }
 
 export class FileStorage implements IStorage {
@@ -73,6 +77,11 @@ export class FileStorage implements IStorage {
   private protectionSettings: any[] = [];
   private botBlacklist: BotBlacklist[] = [];
   private boostSettings: any[] = [];
+  private botPresence: { status: string; activityType: string; activityText: string; activityUrl?: string } = {
+    status: 'online',
+    activityType: 'PLAYING',
+    activityText: 'NTL BOT',
+  };
   private nextIds: Record<string, number> = {
     warnings: 1,
     panels: 1,
@@ -94,7 +103,7 @@ export class FileStorage implements IStorage {
   }
 
   private loadData() {
-    const files = ["warnings.json", "panels.json", "tickets.json", "supportPoints.json", "athkarSettings.json", "blacklist.json", "shortcuts.json", "protectionSettings.json", "boostSettings.json"];
+    const files = ["warnings.json", "panels.json", "tickets.json", "supportPoints.json", "athkarSettings.json", "blacklist.json", "shortcuts.json", "protectionSettings.json", "boostSettings.json", "botPresence.json"];
     files.forEach(file => {
       const filePath = path.join(this.dataDir, file);
       const key = file.replace(".json", "");
@@ -324,6 +333,15 @@ export class FileStorage implements IStorage {
   async getBoostChannel(guildId: string): Promise<string | undefined> {
     const entry = this.boostSettings.find(s => s.guildId === guildId);
     return entry?.channelId;
+  }
+
+  async setBotPresence(status: string, activityType: string, activityText: string, activityUrl?: string): Promise<void> {
+    this.botPresence = { status, activityType, activityText, activityUrl };
+    this.saveData("botPresence");
+  }
+
+  async getBotPresence(): Promise<{ status: string; activityType: string; activityText: string; activityUrl?: string }> {
+    return this.botPresence;
   }
 }
 

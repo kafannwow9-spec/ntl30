@@ -38,7 +38,37 @@ export async function registerRoutes(
     const stats = await storage.getStats();
     // Simple check if bot process is running (in a real app we'd check the client status)
     const botStatus = process.env.DISCORD_TOKEN ? "online" : "offline";
-    res.json({ ...stats, botStatus });
+    const presence = await storage.getBotPresence();
+    res.json({ ...stats, botStatus, presence });
+  });
+
+  app.post("/api/bot/presence", async (req, res) => {
+    const { status, activityType, activityText, activityUrl } = req.body;
+    await storage.setBotPresence(status, activityType, activityText, activityUrl);
+    
+    // Attempt to update the bot in real-time if it's running
+    const { client } = await import("./bot");
+    if (client.isReady()) {
+      try {
+        const presenceData: any = {
+          status: status as any,
+          activities: [{
+            name: activityText,
+            type: parseInt(activityType),
+          }]
+        };
+        
+        if (activityType === "1" && activityUrl) {
+          presenceData.activities[0].url = activityUrl;
+        }
+        
+        client.user?.setPresence(presenceData);
+      } catch (err) {
+        console.error("Failed to update bot presence in real-time:", err);
+      }
+    }
+    
+    res.json({ success: true });
   });
 
   // Start the Discord Bot
