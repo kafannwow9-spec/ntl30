@@ -26,3 +26,11 @@ outputType = "webview"
 
 [agent]
 expertMode = true
+
+[nix]
+channel = "stable-25_05"
+packages = ["libuuid", "pkg-config", "cairo", "pango", "libpng", "libjpeg_turbo", "giflib", "librsvg", "pixman"]
+
+[[ports]]
+localPort = 5000
+externalPort = 80
