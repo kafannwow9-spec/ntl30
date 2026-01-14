@@ -28,7 +28,7 @@ import { createCanvas, loadImage, registerFont } from 'canvas';
 // @ts-ignore
 import moment from 'moment-hijri';
 
-const client = new Client({ 
+export const client = new Client({ 
   intents: [
     GatewayIntentBits.Guilds, 
     GatewayIntentBits.GuildMessages, 
@@ -181,6 +181,28 @@ export async function startBot() {
   }
 
   client.login(process.env.DISCORD_TOKEN);
+
+  client.on('ready', async () => {
+    console.log(`Logged in as ${client.user?.tag}!`);
+    
+    // Apply saved presence on startup
+    const presence = await storage.getBotPresence();
+    if (presence) {
+      try {
+        const activityType = parseInt(presence.activityType);
+        client.user?.setPresence({
+          status: presence.status as any,
+          activities: [{
+            name: presence.activityText,
+            type: activityType,
+            url: activityType === 1 ? presence.activityUrl : undefined
+          }]
+        });
+      } catch (err) {
+        console.error("Failed to set initial presence:", err);
+      }
+    }
+  });
 
   const userSpam = new Map<string, { count: number; lastMessage: number }>();
 

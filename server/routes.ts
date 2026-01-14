@@ -2,7 +2,7 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
-import { startBot } from "./bot";
+import { startBot, client } from "./bot";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -47,18 +47,18 @@ export async function registerRoutes(
     await storage.setBotPresence(status, activityType, activityText, activityUrl);
     
     // Attempt to update the bot in real-time if it's running
-    const { client } = await import("./bot");
     if (client.isReady()) {
       try {
+        const type = parseInt(activityType);
         const presenceData: any = {
           status: status as any,
           activities: [{
             name: activityText,
-            type: parseInt(activityType),
+            type: type,
           }]
         };
         
-        if (activityType === "1" && activityUrl) {
+        if (type === 1 && activityUrl) {
           presenceData.activities[0].url = activityUrl;
         }
         
