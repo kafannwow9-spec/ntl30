@@ -1,0 +1,35 @@
+modules = ["nodejs-20"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "discord-bot"
+
+[[workflows.workflow]]
+name = "discord-bot"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+
+[agent]
+expertMode = true
+
+[nix]
+channel = "stable-25_05"
+packages = ["libuuid", "pango", "cairo", "libjpeg_turbo", "giflib", "librsvg"]
+
+[[ports]]
+localPort = 5000
+externalPort = 80
