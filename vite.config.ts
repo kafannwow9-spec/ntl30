@@ -41,6 +41,7 @@ export default defineConfig(async () => {
       },
     },
     root: path.resolve(__dirname, "client"),
+    publicDir: path.resolve(__dirname, "client", "public"),
     base: "/",
     build: {
       outDir: path.resolve(__dirname, "dist", "public"),
