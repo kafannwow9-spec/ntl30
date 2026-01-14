@@ -1688,19 +1688,8 @@ client.on('interactionCreate', async interaction => {
             embeds: [embed]
           });
 
-          // If there's a reason, send it in a separate embed with the management row
-          if (reason) {
-            const reasonEmbed = new EmbedBuilder()
-              .setTitle('سبب فتح التذكرة')
-              .setDescription(`\`\`\`\n${reason}\n\`\`\``)
-              .setColor(0x2B2D31);
-            
-            const ticketButtons = getTicketManagementRow();
-            await channel.send({ embeds: [reasonEmbed], components: [ticketButtons] });
-          } else {
-            const ticketButtons = getTicketManagementRow();
-            await channel.send({ components: [ticketButtons] });
-          }
+          const ticketButtons = getTicketManagementRow();
+          await channel.send({ components: [ticketButtons] });
 
           if (interaction.deferred || interaction.replied) {
             await interaction.editReply({ content: `تم فتح التذكرة بنجاح في قناة <#${channel.id}>` });
@@ -1895,6 +1884,100 @@ client.on('interactionCreate', async interaction => {
 
     else if (interaction.type === InteractionType.ModalSubmit) {
       const modalInteraction = interaction as any;
+      if (modalInteraction.customId.startsWith('ticket_reason_modal_')) {
+        const panelId = parseInt(modalInteraction.customId.split('_')[3]);
+        const reason = modalInteraction.fields.getTextInputValue('ticket_reason_input');
+        
+        await modalInteraction.deferReply({ ephemeral: true });
+
+        try {
+          const panel = await storage.getPanel(panelId);
+          if (!panel) {
+            await modalInteraction.editReply({ content: 'Panel configuration not found.' });
+            return;
+          }
+
+          const guild = modalInteraction.guild;
+          if (!guild) return;
+
+          // Check if user already has an open ticket
+          const existingTickets = await storage.getOpenTicketsByUser(modalInteraction.user.id);
+          const validOpenTickets = [];
+          for (const t of existingTickets) {
+            try {
+              const ch = await guild.channels.fetch(t.channelId);
+              if (ch) validOpenTickets.push(t);
+              else await storage.deleteTicketByChannel(t.channelId);
+            } catch (e) {
+              await storage.deleteTicketByChannel(t.channelId);
+            }
+          }
+
+          if (validOpenTickets.length > 0) {
+            await modalInteraction.editReply({ content: 'لديك تذكرة مفتوحة بالفعل. يرجى إغلاقها قبل فتح تذكرة جديدة.' });
+            return;
+          }
+
+          const allStats = await storage.getStats();
+          const ticketNumber = (allStats.ticketCount + 1).toString().padStart(4, '0');
+          const ticketName = `ticket-${ticketNumber}`;
+          
+          const permissionOverwrites: any[] = [
+            { id: guild.id, deny: [PermissionsBitField.Flags.ViewChannel] },
+            { id: modalInteraction.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages] },
+            { id: client.user!.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ManageChannels] }
+          ];
+
+          if (panel.supportRoles) {
+            panel.supportRoles.forEach(roleId => {
+              if (roleId && roleId.trim()) {
+                 permissionOverwrites.push({ id: roleId.trim(), allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages] });
+              }
+            });
+          }
+
+          const channel = await guild.channels.create({
+            name: ticketName,
+            type: ChannelType.GuildText,
+            parent: panel.categoryId || undefined,
+            permissionOverwrites: permissionOverwrites
+          });
+
+          await storage.createTicket({
+            channelId: channel.id,
+            creatorId: modalInteraction.user.id,
+            panelId: panel.id
+          });
+
+          const embed = new EmbedBuilder()
+            .setDescription(panel.welcomeMessage || `Welcome ${modalInteraction.user}! Please describe your issue.`)
+            .setColor(0x00FF00);
+          
+          if (guild.iconURL()) embed.setThumbnail(guild.iconURL());
+          if (panel.imageUrl) embed.setImage(panel.imageUrl);
+
+          const supportRolesMentions = panel.supportRoles ? panel.supportRoles.filter(id => id.trim()).map(id => `<@&${id.trim()}>`).join(' ') : '@الدعم-الفني';
+          
+          await channel.send({ 
+            content: `<@${modalInteraction.user.id}> | ${supportRolesMentions}`,
+            embeds: [embed]
+          });
+
+          const reasonEmbed = new EmbedBuilder()
+            .setTitle('سبب فتح التذكرة')
+            .setDescription(`\`\`\`\n${reason}\n\`\`\``)
+            .setColor(0x2B2D31);
+          
+          const ticketButtons = getTicketManagementRow();
+          await channel.send({ embeds: [reasonEmbed], components: [ticketButtons] });
+
+          await modalInteraction.editReply({ content: `تم فتح التذكرة بنجاح في قناة <#${channel.id}>` });
+        } catch (err) {
+          console.error('Ticket creation error (modal):', err);
+          await modalInteraction.editReply({ content: 'حدث خطأ أثناء فتح التذكرة.' });
+        }
+        return;
+      }
       if (modalInteraction.customId === 'rename_ticket_modal') {
         const newName = modalInteraction.fields.getTextInputValue('new_ticket_name');
         const channel = modalInteraction.channel as any;
