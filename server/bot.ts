@@ -1632,9 +1632,24 @@ client.on('interactionCreate', async interaction => {
 
         const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
 
-        if (interaction.channel?.isTextBased()) {
-          await (interaction.channel as any).send({ embeds: [embed], components: [row] });
-          await interaction.update({ content: 'تم إرسال البانل بنجاح!', components: [] });
+        try {
+          if (interaction.channel?.isTextBased()) {
+            // Check if interaction is still valid before trying to update
+            if (!interaction.deferred && !interaction.replied) {
+              await interaction.deferUpdate();
+            }
+            
+            await (interaction.channel as any).send({ embeds: [embed], components: [row] });
+            await interaction.editReply({ content: 'تم إرسال البانل بنجاح!', components: [] });
+          }
+        } catch (error) {
+          console.error('Error sending panel:', error);
+          const errorMessage = 'حدث خطأ أثناء إرسال البانل. تأكد من صلاحيات البوت لإرسال الرسائل في هذه القناة.';
+          if (interaction.replied || interaction.deferred) {
+            await interaction.editReply({ content: errorMessage });
+          } else {
+            await interaction.reply({ content: errorMessage, ephemeral: true });
+          }
         }
       }
       else if (interaction.customId === 'open_ticket_select') {
