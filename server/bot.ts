@@ -291,23 +291,7 @@ export async function startBot() {
 
     // Links Protection (AutoMod Logic)
     if (settings.links) {
-      const links = ['http://', 'https://'];
-      const hasLink = links.some(link => message.content.toLowerCase().includes(link));
-      
-      if (hasLink) {
-        try {
-          await message.delete().catch(() => {});
-          const embed = new EmbedBuilder()
-            .setTitle('🚫 حماية الروابط')
-            .setDescription(`عذراً ${message.author}، يمنع إرسال الروابط في هذا السيرفر.`)
-            .setColor(0xFF0000);
-          
-          await message.channel.send({ embeds: [embed] }).then(msg => {
-            setTimeout(() => msg.delete().catch(() => {}), 5000);
-          });
-          return;
-        } catch (err) {}
-      }
+      // Logic removed - now handled via AutoMod keywords
     }
 
     // Spam Protection (Manual 3s check as requested)
@@ -1413,6 +1397,45 @@ client.on('interactionCreate', async interaction => {
 
         const settings = await storage.getProtectionSettings(interaction.guildId!);
         const newValue = !settings[type as 'links' | 'spam'];
+        
+        if (type === 'links') {
+          try {
+            const ruleName = 'NTL BOT Links Protection';
+            const existingRules = await interaction.guild?.autoModerationRules.fetch();
+            const existingRule = existingRules?.find(r => r.name === ruleName);
+
+            if (newValue) {
+              if (!existingRule) {
+                await interaction.guild?.autoModerationRules.create({
+                  name: ruleName,
+                  enabled: true,
+                  eventType: 1, // MESSAGE_SEND
+                  triggerType: 1, // KEYWORD
+                  triggerMetadata: {
+                    keywordFilter: ['*http://*', '*https://*', 'http://', 'https://']
+                  },
+                  actions: [
+                    {
+                      type: 1, // BLOCK_MESSAGE
+                      metadata: {
+                        customMessage: 'يمنع إرسال الروابط في هذا السيرفر. 🚫'
+                      }
+                    }
+                  ]
+                });
+              } else {
+                await existingRule.edit({ enabled: true });
+              }
+            } else {
+              if (existingRule) {
+                await existingRule.edit({ enabled: false });
+              }
+            }
+          } catch (err) {
+            console.error('AutoMod Link Protection Error:', err);
+          }
+        }
+
         await storage.setProtectionSetting(interaction.guildId!, type as 'links' | 'spam', newValue);
         
         try {
@@ -1424,9 +1447,9 @@ client.on('interactionCreate', async interaction => {
                 await interaction.guild!.autoModerationRules.create({
                   name: 'NTL BOT Links Protection',
                   eventType: 1,
-                  triggerType: 5, // MENTION_SPAM (Using mention spam or similar for link-like behavior if possible, but triggerType 1 with keyword filter is safer for links)
-                  triggerMetadata: { keywordFilter: ['*http://*', '*https://*'] },
-                  actions: [{ type: 1, metadata: { customMessage: 'Blocked by NTL BOT Links Protection' } }],
+                  triggerType: 1, // KEYWORD
+                  triggerMetadata: { keywordFilter: ['*http://*', '*https://*', 'http://', 'https://'] },
+                  actions: [{ type: 1, metadata: { customMessage: 'يمنع إرسال الروابط في هذا السيرفر. 🚫' } }],
                   enabled: true
                 });
               } else {
