@@ -173,6 +173,10 @@ export class FileStorage implements IStorage {
     };
   }
 
+  async getTickets(): Promise<Ticket[]> {
+    return this.tickets;
+  }
+
   async createTicket(ticket: InsertTicket): Promise<Ticket> {
     const newTicket: Ticket = {
       ...ticket,

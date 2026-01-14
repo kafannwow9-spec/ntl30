@@ -1668,6 +1668,25 @@ client.on('interactionCreate', async interaction => {
           return;
         }
 
+        if (panel.requireReason) {
+          const modal = new ModalBuilder()
+            .setCustomId(`ticket_reason_modal_${panel.id}`)
+            .setTitle('سبب فتح التذكرة');
+
+          const input = new TextInputBuilder()
+            .setCustomId('ticket_reason_input')
+            .setLabel('لماذا تريد فتح التذكرة؟')
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('اكتب السبب هنا...')
+            .setRequired(true);
+
+          const row = new ActionRowBuilder<TextInputBuilder>().addComponents(input);
+          modal.addComponents(row);
+
+          await interaction.showModal(modal);
+          return;
+        }
+
         await interaction.deferReply({ ephemeral: true });
 
         try {
@@ -1697,8 +1716,8 @@ client.on('interactionCreate', async interaction => {
             return;
           }
 
-          const allStats = await storage.getStats();
-          const ticketNumber = (allStats.ticketCount + 1).toString().padStart(4, '0');
+          const tickets = await storage.getTickets();
+          const ticketNumber = (tickets.length + 1).toString().padStart(4, '0');
           const ticketName = `ticket-${ticketNumber}`;
           
           const permissionOverwrites: any[] = [
@@ -1775,6 +1794,7 @@ client.on('interactionCreate', async interaction => {
 
         const panel = ticket.panelId ? await storage.getPanel(ticket.panelId) : null;
         const isStaff = panel?.supportRoles?.some(roleId => (interaction.member?.roles as any).cache.has(roleId));
+        const isCreator = ticket.creatorId === interaction.user.id;
 
         if (action === 'claim') {
           if (!isStaff) {
@@ -1785,7 +1805,7 @@ client.on('interactionCreate', async interaction => {
             await interaction.reply({ content: 'هذه التذكرة مستلمة بالفعل.', ephemeral: true });
             return;
           }
-          if (ticket.creatorId === interaction.user.id) {
+          if (isCreator) {
             await interaction.reply({ content: 'لا يمكنك استلام تذكرتك الخاصة.', ephemeral: true });
             return;
           }
@@ -1846,7 +1866,7 @@ client.on('interactionCreate', async interaction => {
         }
 
         else if (action === 'rename') {
-          if (!isStaff) {
+          if (!isStaff || isCreator) {
             await interaction.reply({ content: 'فقط الدعم الفني يمكنهم تغيير اسم التذكرة.', ephemeral: true });
             return;
           }
@@ -1870,7 +1890,7 @@ client.on('interactionCreate', async interaction => {
         else if (action === 'delete') {
           // Check if user is staff or the one who claimed the ticket
           const isClaimer = ticket.claimedBy === interaction.user.id;
-          if (!isStaff && !isClaimer) {
+          if ((!isStaff && !isClaimer) || isCreator) {
             await interaction.reply({ content: 'فقط الدعم الفني الذي استلم التذكرة يمكنه استخدام هذا الخيار.', ephemeral: true });
             return;
           }
@@ -1977,8 +1997,8 @@ client.on('interactionCreate', async interaction => {
             return;
           }
 
-          const allStats = await storage.getStats();
-          const ticketNumber = (allStats.ticketCount + 1).toString().padStart(4, '0');
+          const tickets = await storage.getTickets();
+          const ticketNumber = (tickets.length + 1).toString().padStart(4, '0');
           const ticketName = `ticket-${ticketNumber}`;
           
           const permissionOverwrites: any[] = [
