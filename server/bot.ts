@@ -289,6 +289,27 @@ export async function startBot() {
 
     const settings = await storage.getProtectionSettings(message.guildId!);
 
+    // Links Protection (AutoMod Logic)
+    if (settings.links) {
+      const links = ['http://', 'https://'];
+      const hasLink = links.some(link => message.content.toLowerCase().includes(link));
+      
+      if (hasLink) {
+        try {
+          await message.delete().catch(() => {});
+          const embed = new EmbedBuilder()
+            .setTitle('🚫 حماية الروابط')
+            .setDescription(`عذراً ${message.author}، يمنع إرسال الروابط في هذا السيرفر.`)
+            .setColor(0xFF0000);
+          
+          await message.channel.send({ embeds: [embed] }).then(msg => {
+            setTimeout(() => msg.delete().catch(() => {}), 5000);
+          });
+          return;
+        } catch (err) {}
+      }
+    }
+
     // Spam Protection (Manual 3s check as requested)
     if (settings.spam) {
       const now = Date.now();
@@ -314,7 +335,7 @@ export async function startBot() {
       }
     }
 
-        // Mentions protection (link protection is now handled by AutoMod keywords)
+        // Mentions protection - logic removed as requested, now using links/spam settings separately
         const protection = await storage.getProtectionSettings(message.guildId!);
         if (protection.spam && message.mentions.users.size > 3) {
           await message.delete();
