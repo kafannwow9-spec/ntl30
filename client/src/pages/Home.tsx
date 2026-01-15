@@ -244,6 +244,8 @@ export default function Home() {
                             <SelectItem value="warn">Warn (تحذير)</SelectItem>
                             <SelectItem value="ban">Ban (حظر)</SelectItem>
                             <SelectItem value="kick">Kick (طرد)</SelectItem>
+                            <SelectItem value="nickname">Nickname (تغيير الاسم)</SelectItem>
+                            <SelectItem value="warnings">Warnings (عرض التحذيرات)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>

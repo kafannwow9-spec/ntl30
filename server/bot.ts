@@ -72,7 +72,63 @@ client.on(Events.MessageCreate, async (message) => {
         
         await message.reply({ embeds: [embed] });
       }
-      // يمكن إضافة المزيد من الأوامر هنا بنفس الطريقة
+      else if (shortcut.command === "warn") {
+        const target = message.mentions.members?.first();
+        const reason = args.slice(1).join(' ') || 'بدون سبب';
+        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [السبب]\``);
+        await storage.createWarning({ userId: target.id, reason, moderatorId: message.author.id });
+        const embed = new EmbedBuilder()
+          .setColor(0xFFFF00)
+          .setTitle("تم تحذير العضو")
+          .setDescription(`تم تحذير ${target}\nالسبب: ${reason} ✅`)
+          .setTimestamp();
+        await message.reply({ embeds: [embed] });
+      }
+      else if (shortcut.command === "ban") {
+        const target = message.mentions.members?.first();
+        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
+        await target.ban({ reason: `اختصار: ${shortcut.shortcut}` });
+        const embed = new EmbedBuilder()
+          .setColor(0xFF0000)
+          .setTitle("تم حظر العضو")
+          .setDescription(`تم حظر ${target} من السيرفر. ✅`)
+          .setTimestamp();
+        await message.reply({ embeds: [embed] });
+      }
+      else if (shortcut.command === "kick") {
+        const target = message.mentions.members?.first();
+        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
+        await target.kick(`اختصار: ${shortcut.shortcut}`);
+        const embed = new EmbedBuilder()
+          .setColor(0xFFA500)
+          .setTitle("تم طرد العضو")
+          .setDescription(`تم طرد ${target} من السيرفر. ✅`)
+          .setTimestamp();
+        await message.reply({ embeds: [embed] });
+      }
+      else if (shortcut.command === "nickname") {
+        const target = message.mentions.members?.first();
+        const newNick = args.slice(1).join(' ');
+        if (!target || !newNick) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [الاسم الجديد]\``);
+        await target.setNickname(newNick);
+        const embed = new EmbedBuilder()
+          .setColor(0x00FFFF)
+          .setTitle("تم تغيير اللقب")
+          .setDescription(`تم تغيير لقب ${target} إلى ${newNick}. ✅`)
+          .setTimestamp();
+        await message.reply({ embeds: [embed] });
+      }
+      else if (shortcut.command === "warnings") {
+        const target = message.mentions.members?.first();
+        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
+        const warnings = await storage.getWarnings(target.id);
+        const embed = new EmbedBuilder()
+          .setColor(0x5865F2)
+          .setTitle(`تحذيرات ${target.user.tag}`)
+          .setDescription(warnings.length ? warnings.map((w, i) => `${i + 1}. ${w.reason} (بواسطة <@${w.moderatorId}>)`).join('\n') : 'لا يوجد تحذيرات.')
+          .setTimestamp();
+        await message.reply({ embeds: [embed] });
+      }
     } catch (err) {
       console.error("Shortcut error:", err);
       await message.reply("حدث خطأ أثناء تنفيذ الاختصار. تأكد من صلاحيات البوت.");
@@ -134,7 +190,7 @@ const commands = [
   new SlashCommandBuilder()
     .setName('unban')
     .setDescription('إزالة الحظر عن شخص')
-    .addUserOption(option => option.setName('user').setDescription('الشخص').setRequired(true)),
+    .addStringOption(option => option.setName('user_id').setDescription('معرف الشخص (ID)').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('kick')
@@ -1246,7 +1302,12 @@ client.on('interactionCreate', async interaction => {
           ]);
 
         const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
-        await interaction.update({ embeds: [embed], components: [row] });
+        const anyInteraction = interaction as any;
+        if (anyInteraction.isMessageComponent && anyInteraction.isMessageComponent()) {
+          await anyInteraction.update({ embeds: [embed], components: [row] });
+        } else {
+          await anyInteraction.editReply({ embeds: [embed], components: [row] });
+        }
       }
 
       else if (commandName === 'blackword') {
