@@ -19,7 +19,8 @@ import {
   StringSelectMenuOptionBuilder,
   UserSelectMenuBuilder,
   TextChannel,
-  AttachmentBuilder
+  AttachmentBuilder,
+  Events
 } from "discord.js";
 import { storage } from "./storage";
 import path from "path";
@@ -35,6 +36,49 @@ export const client = new Client({
     GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildMembers 
   ] 
+});
+
+// Message based shortcuts
+client.on(Events.MessageCreate, async (message) => {
+  if (message.author.bot || !message.guild) return;
+
+  const shortcuts = await storage.getShortcuts(message.guild.id);
+  const args = message.content.trim().split(/\s+/);
+  const commandName = args.shift()?.toLowerCase();
+
+  const shortcut = shortcuts.find(s => s.shortcut.toLowerCase() === commandName);
+  if (shortcut) {
+    if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
+      return message.reply("ليس لديك صلاحية لاستخدام هذا الاختصار. ❌");
+    }
+
+    try {
+      if (shortcut.command === "timeout") {
+        const target = message.mentions.members?.first();
+        const durationStr = args[1];
+
+        if (!target || !durationStr) {
+          return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [المدة]\`\nمثال: \`${shortcut.shortcut} @user 1m\``);
+        }
+
+        const duration = parseDuration(durationStr);
+        await target.timeout(duration, `اختصار: ${shortcut.shortcut}`);
+        
+        const embed = new EmbedBuilder()
+          .setColor(0x00FF00)
+          .setTitle("تم إسكات العضو")
+          .setDescription(`تم إسكات ${target} لمدة ${durationStr}. ✅`)
+          .setTimestamp();
+        
+        await message.reply({ embeds: [embed] });
+      }
+      // يمكن إضافة المزيد من الأوامر هنا بنفس الطريقة
+    } catch (err) {
+      console.error("Shortcut error:", err);
+      await message.reply("حدث خطأ أثناء تنفيذ الاختصار. تأكد من صلاحيات البوت.");
+    }
+    return;
+  }
 });
 
 const commands = [

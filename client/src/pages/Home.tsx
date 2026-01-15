@@ -13,7 +13,8 @@ import {
   Plus,
   Trash2,
   Gamepad2,
-  Globe
+  Globe,
+  Zap
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
@@ -37,77 +38,39 @@ export default function Home() {
   const [userId, setUserId] = useState("");
   const [reason, setReason] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
+  // Shortcuts State
+  const [shortcutName, setShortcutName] = useState("");
+  const [shortcutCommand, setShortcutCommand] = useState("timeout");
+  const [isShortcutDialogOpen, setIsShortcutDialogOpen] = useState(false);
 
-  // Presence State
-  const [status, setStatus] = useState("online");
-  const [activityType, setActivityType] = useState("0");
-  const [activityText, setActivityText] = useState("");
-  const [activityUrl, setActivityUrl] = useState("");
-
-  const { data: stats, isLoading: statsLoading } = useQuery<any>({
-    queryKey: ["/api/stats"],
+  const { data: shortcuts, isLoading: shortcutsLoading } = useQuery<any[]>({
+    queryKey: [`/api/shortcuts/${guildId}`],
+    enabled: !!guildId,
   });
 
-  useEffect(() => {
-    if (stats?.presence) {
-      setStatus(stats.presence.status);
-      setActivityType(stats.presence.activityType);
-      setActivityText(stats.presence.activityText);
-      setActivityUrl(stats.presence.activityUrl || "");
-    }
-  }, [stats?.presence]);
-
-  const { data: botBlacklist, isLoading: blacklistLoading } = useQuery<BotBlacklist[]>({
-    queryKey: ["/api/blacklist/bot"],
-  });
-
-  const presenceMutation = useMutation({
-    mutationFn: async (data: any) => {
-      const res = await fetch("/api/bot/presence", {
+  const addShortcutMutation = useMutation({
+    mutationFn: async (data: { shortcut: string; command: string }) => {
+      const res = await fetch(`/api/shortcuts/${guildId}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error("Failed to update presence");
+      if (!res.ok) throw new Error("Failed to add shortcut");
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: "Success", description: "Bot presence updated successfully" });
+      queryClient.invalidateQueries({ queryKey: [`/api/shortcuts/${guildId}`] });
+      setIsShortcutDialogOpen(false);
+      setShortcutName("");
+      toast({ title: "تمت الإضافة", description: "تمت إضافة الاختصار بنجاح." });
     },
   });
 
-  const addMutation = useMutation({
-    mutationFn: async (data: { userId: string; reason: string }) => {
-      const res = await fetch("/api/blacklist/bot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to add to blacklist");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/blacklist/bot"] });
-      setIsDialogOpen(false);
-      setUserId("");
-      setReason("");
-      toast({ title: "Success", description: "User added to bot blacklist" });
-    },
-  });
-
-  const removeMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/blacklist/bot/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to remove from blacklist");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/blacklist/bot"] });
-      toast({ title: "Success", description: "User removed from bot blacklist" });
-    },
-  });
-
-  if (statsLoading || blacklistLoading) {
+  if (statsLoading || blacklistLoading || shortcutsLoading) {
     return (
       <div className="min-h-screen bg-[#313338] flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
@@ -165,6 +128,84 @@ export default function Home() {
                 delay={0.3}
               />
             </div>
+
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-[#2B2D31] rounded-xl p-6 border border-[#1E1F22] shadow-sm mb-8"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <Zap className="w-6 h-6 text-yellow-500" />
+                  <h2 className="text-xl font-bold text-white font-display">إدارة الاختصارات (Shortcuts)</h2>
+                </div>
+                <Dialog open={isShortcutDialogOpen} onOpenChange={setIsShortcutDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="bg-yellow-600 hover:bg-yellow-700 text-white gap-2">
+                      <Plus className="w-4 h-4" />
+                      إضافة اختصار
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="bg-[#313338] border-[#1E1F22] text-white">
+                    <DialogHeader>
+                      <DialogTitle>إضافة اختصار جديد</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="shortcutName">اسم الاختصار (مثلاً: tm)</Label>
+                        <Input 
+                          id="shortcutName" 
+                          value={shortcutName} 
+                          onChange={(e) => setShortcutName(e.target.value)}
+                          placeholder="tm"
+                          className="bg-[#1E1F22] border-[#1E1F22]"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="shortcutCommand">الأمر البرمجي</Label>
+                        <Select value={shortcutCommand} onValueChange={setShortcutCommand}>
+                          <SelectTrigger className="bg-[#1E1F22] border-[#1E1F22]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-[#313338] border-[#1E1F22] text-white">
+                            <SelectItem value="timeout">Timeout (إسكات)</SelectItem>
+                            <SelectItem value="warn">Warn (تحذير)</SelectItem>
+                            <SelectItem value="ban">Ban (حظر)</SelectItem>
+                            <SelectItem value="kick">Kick (طرد)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button 
+                        onClick={() => addShortcutMutation.mutate({ shortcut: shortcutName, command: shortcutCommand })}
+                        disabled={addShortcutMutation.isPending || !shortcutName}
+                        className="w-full bg-yellow-600 hover:bg-yellow-700"
+                      >
+                        {addShortcutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "إضافة"}
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {shortcuts?.map((s) => (
+                  <div key={s.shortcut} className="bg-[#1E1F22] p-4 rounded-lg flex items-center justify-between border border-[#1E1F22]">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-yellow-500/10 p-2 rounded-md">
+                        <Zap className="w-4 h-4 text-yellow-500" />
+                      </div>
+                      <div>
+                        <p className="text-white font-medium">{s.shortcut}</p>
+                        <p className="text-xs text-[#949BA4]">{s.command}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {shortcuts?.length === 0 && (
+                  <p className="text-[#949BA4] text-center col-span-full py-4">لا توجد اختصارات مضافة حالياً.</p>
+                )}
+              </div>
+            </motion.div>
 
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
