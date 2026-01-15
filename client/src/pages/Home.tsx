@@ -44,6 +44,78 @@ export default function Home() {
   const [shortcutCommand, setShortcutCommand] = useState("timeout");
   const [isShortcutDialogOpen, setIsShortcutDialogOpen] = useState(false);
 
+  const guildId = localStorage.getItem("selected_guild_id");
+  const token = localStorage.getItem("auth_token");
+
+  // Presence State
+  const [status, setStatus] = useState("online");
+  const [activityType, setActivityType] = useState("0");
+  const [activityText, setActivityText] = useState("");
+  const [activityUrl, setActivityUrl] = useState("");
+
+  const { data: stats, isLoading: statsLoading } = useQuery<any>({
+    queryKey: ["/api/stats"],
+  });
+
+  useEffect(() => {
+    if (stats?.presence) {
+      setStatus(stats.presence.status);
+      setActivityType(stats.presence.activityType);
+      setActivityText(stats.presence.activityText);
+      setActivityUrl(stats.presence.activityUrl || "");
+    }
+  }, [stats?.presence]);
+
+  const { data: botBlacklist, isLoading: blacklistLoading } = useQuery<BotBlacklist[]>({
+    queryKey: ["/api/blacklist/bot"],
+  });
+
+  const presenceMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch("/api/bot/presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update presence");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Success", description: "Bot presence updated successfully" });
+    },
+  });
+
+  const addMutation = useMutation({
+    mutationFn: async (data: { userId: string; reason: string }) => {
+      const res = await fetch("/api/blacklist/bot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to add to blacklist");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/blacklist/bot"] });
+      setIsDialogOpen(false);
+      setUserId("");
+      setReason("");
+      toast({ title: "Success", description: "User added to bot blacklist" });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/blacklist/bot/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to remove from blacklist");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/blacklist/bot"] });
+      toast({ title: "Success", description: "User removed from bot blacklist" });
+    },
+  });
+
   const { data: shortcuts, isLoading: shortcutsLoading } = useQuery<any[]>({
     queryKey: [`/api/shortcuts/${guildId}`],
     enabled: !!guildId,
