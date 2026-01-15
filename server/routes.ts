@@ -71,6 +71,70 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  // Auth Routes
+  app.post("/api/auth/request-code", async (req, res) => {
+    const { username } = req.body;
+    if (!username) return res.status(400).send("Username is required");
+
+    try {
+      // Find user by username (tag or id)
+      let user;
+      if (client.isReady()) {
+        user = client.users.cache.find(u => u.username === username || u.id === username);
+        if (!user) {
+          // Try fetching if not in cache
+          try { user = await client.users.fetch(username); } catch {}
+        }
+      }
+
+      if (!user) return res.status(404).send("User not found in Discord");
+
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      await storage.createVerificationCode(user.id, code);
+
+      await user.send(`رمز التحقق الخاص بك لتسجيل الدخول إلى لوحة التحكم هو: **${code}**\nينتهي الرمز بعد 5 دقائق.`);
+      res.json({ success: true, userId: user.id });
+    } catch (error) {
+      console.error("Auth request error:", error);
+      res.status(500).send("Failed to send verification code. Make sure your DMs are open.");
+    }
+  });
+
+  app.post("/api/auth/verify", async (req, res) => {
+    const { userId, code } = req.body;
+    const savedCode = await storage.getVerificationCode(userId);
+
+    if (savedCode && savedCode === code) {
+      const token = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      await storage.createSession(userId, token);
+      res.json({ success: true, token });
+    } else {
+      res.status(401).send("Invalid or expired code");
+    }
+  });
+
+  app.get("/api/auth/guilds", async (req, res) => {
+    const token = req.headers.authorization?.split(" ")[1];
+    const session = await storage.getSession(token || "");
+    if (!session) return res.status(401).send("Unauthorized");
+
+    if (client.isReady()) {
+      const guilds = client.guilds.cache
+        .filter(g => {
+          const member = g.members.cache.get(session.userId);
+          return member?.permissions.has("Administrator") || g.ownerId === session.userId;
+        })
+        .map(g => ({
+          id: g.id,
+          name: g.name,
+          icon: g.iconURL()
+        }));
+      res.json(guilds);
+    } else {
+      res.status(503).send("Bot is not ready");
+    }
+  });
+
   // Start the Discord Bot
   if (process.env.DISCORD_TOKEN) {
     try {

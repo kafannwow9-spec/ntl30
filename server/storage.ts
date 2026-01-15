@@ -63,6 +63,13 @@ export interface IStorage {
   // Bot Presence/Status
   setBotPresence(status: string, activityType: string, activityText: string, activityUrl?: string): Promise<void>;
   getBotPresence(): Promise<{ status: string; activityType: string; activityText: string; activityUrl?: string }>;
+
+  // Auth
+  createVerificationCode(userId: string, code: string): Promise<void>;
+  getVerificationCode(userId: string): Promise<string | undefined>;
+  createSession(userId: string, token: string): Promise<void>;
+  getSession(token: string): Promise<{ userId: string; guildId?: string } | undefined>;
+  updateSessionGuild(token: string, guildId: string): Promise<void>;
 }
 
 export class FileStorage implements IStorage {
@@ -82,6 +89,8 @@ export class FileStorage implements IStorage {
     activityType: 'PLAYING',
     activityText: 'NTL BOT',
   };
+  private authVerification: { userId: string, code: string, expiresAt: Date }[] = [];
+  private sessions: { userId: string, token: string, guildId?: string, expiresAt: Date }[] = [];
   private nextIds: Record<string, number> = {
     warnings: 1,
     panels: 1,
@@ -342,6 +351,33 @@ export class FileStorage implements IStorage {
 
   async getBotPresence(): Promise<{ status: string; activityType: string; activityText: string; activityUrl?: string }> {
     return this.botPresence;
+  }
+
+  async createVerificationCode(userId: string, code: string): Promise<void> {
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+    this.authVerification = this.authVerification.filter(v => v.userId !== userId);
+    this.authVerification.push({ userId, code, expiresAt });
+  }
+
+  async getVerificationCode(userId: string): Promise<string | undefined> {
+    const v = this.authVerification.find(v => v.userId === userId && v.expiresAt > new Date());
+    return v?.code;
+  }
+
+  async createSession(userId: string, token: string): Promise<void> {
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    this.sessions.push({ userId, token, expiresAt });
+  }
+
+  async getSession(token: string): Promise<{ userId: string; guildId?: string } | undefined> {
+    const s = this.sessions.find(s => s.token === token && s.expiresAt > new Date());
+    if (s) return { userId: s.userId, guildId: s.guildId };
+    return undefined;
+  }
+
+  async updateSessionGuild(token: string, guildId: string): Promise<void> {
+    const s = this.sessions.find(s => s.token === token);
+    if (s) s.guildId = guildId;
   }
 }
 

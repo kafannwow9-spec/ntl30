@@ -44,6 +44,23 @@ export const supportPoints = pgTable("support_points", {
   points: integer("points").notNull().default(0),
 });
 
+// Auth Verification table
+export const authVerification = pgTable("auth_verification", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  code: text("code").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+// Sessions table
+export const sessions = pgTable("sessions", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  guildId: text("guild_id"),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
 // Athkar settings table
 export const athkarSettings = pgTable("athkar_settings", {
   id: serial("id").primaryKey(),
