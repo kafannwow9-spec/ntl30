@@ -170,7 +170,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
               <StatsCard
                 label="Total Warnings"
                 value={stats?.warningCount || 0}
@@ -191,13 +191,6 @@ export default function Home() {
                 icon={Activity}
                 color={stats?.botStatus === "online" ? "success" : "danger"}
                 delay={0.2}
-              />
-              <StatsCard
-                label="Blacklisted Users"
-                value={botBlacklist?.length || 0}
-                icon={Ban}
-                color="danger"
-                delay={0.3}
               />
             </div>
 
@@ -281,181 +274,6 @@ export default function Home() {
               </div>
             </motion.div>
 
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-[#2B2D31] rounded-xl p-6 border border-[#1E1F22] shadow-sm mb-8"
-            >
-              <div className="flex items-center gap-3 mb-6">
-                <Globe className="w-6 h-6 text-primary" />
-                <h2 className="text-xl font-bold text-white font-display">Bot Presence Control</h2>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Status</Label>
-                    <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger className="bg-[#1E1F22] border-[#1E1F22]">
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-[#313338] border-[#1E1F22] text-white">
-                        <SelectItem value="online">Online (متصل)</SelectItem>
-                        <SelectItem value="idle">Idle (خامل/وضع النوم)</SelectItem>
-                        <SelectItem value="dnd">Do Not Disturb (عدم الإزعاج)</SelectItem>
-                        <SelectItem value="invisible">Offline (غير متصل)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Activity Type</Label>
-                    <Select value={activityType} onValueChange={setActivityType}>
-                      <SelectTrigger className="bg-[#1E1F22] border-[#1E1F22]">
-                        <SelectValue placeholder="Select activity type" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-[#313338] border-[#1E1F22] text-white">
-                        <SelectItem value="0">Playing (يلعب)</SelectItem>
-                        <SelectItem value="3">Watching (يشاهد)</SelectItem>
-                        <SelectItem value="2">Listening (يستمع)</SelectItem>
-                        <SelectItem value="1">Streaming (بث مباشر)</SelectItem>
-                        <SelectItem value="5">Competing (يتنافس)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Activity Text (Description)</Label>
-                    <Input 
-                      value={activityText} 
-                      onChange={(e) => setActivityText(e.target.value)}
-                      placeholder="e.g. your orders"
-                      className="bg-[#1E1F22] border-[#1E1F22]"
-                    />
-                  </div>
-
-                  {activityType === "1" && (
-                    <div className="space-y-2">
-                      <Label>Streaming URL (Twitch/YouTube)</Label>
-                      <Input 
-                        value={activityUrl} 
-                        onChange={(e) => setActivityUrl(e.target.value)}
-                        placeholder="https://twitch.tv/..."
-                        className="bg-[#1E1F22] border-[#1E1F22]"
-                      />
-                    </div>
-                  )}
-
-                  <Button 
-                    onClick={() => presenceMutation.mutate({ status, activityType, activityText, activityUrl })}
-                    disabled={presenceMutation.isPending}
-                    className="w-full bg-primary hover:bg-primary/90 mt-4"
-                  >
-                    {presenceMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update Presence"}
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
-
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-[#2B2D31] rounded-xl p-6 border border-[#1E1F22] shadow-sm"
-            >
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <UserX className="w-6 h-6 text-red-500" />
-                  <h2 className="text-xl font-bold text-white font-display">Bot Blacklist (Global)</h2>
-                </div>
-                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="bg-red-600 hover:bg-red-700 text-white gap-2">
-                      <Plus className="w-4 h-4" />
-                      Add User
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="bg-[#313338] border-[#1E1F22] text-white">
-                    <DialogHeader>
-                      <DialogTitle>Add User to Bot Blacklist</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="userId">Discord User ID</Label>
-                        <Input 
-                          id="userId" 
-                          value={userId} 
-                          onChange={(e) => setUserId(e.target.value)}
-                          placeholder="e.g. 123456789012345678"
-                          className="bg-[#1E1F22] border-[#1E1F22]"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="reason">Reason</Label>
-                        <Input 
-                          id="reason" 
-                          value={reason} 
-                          onChange={(e) => setReason(e.target.value)}
-                          placeholder="Why is this user blacklisted?"
-                          className="bg-[#1E1F22] border-[#1E1F22]"
-                        />
-                      </div>
-                      <Button 
-                        onClick={() => addMutation.mutate({ userId, reason })}
-                        disabled={addMutation.isPending || !userId || !reason}
-                        className="w-full bg-red-600 hover:bg-red-700"
-                      >
-                        {addMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Blacklist User"}
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="border-b border-[#1E1F22] text-[#949BA4] text-sm uppercase">
-                      <th className="pb-3 font-medium">User ID</th>
-                      <th className="pb-3 font-medium">Reason</th>
-                      <th className="pb-3 font-medium">Date</th>
-                      <th className="pb-3 font-medium text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1E1F22]">
-                    {botBlacklist?.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="py-8 text-center text-[#949BA4]">
-                          No users in global blacklist.
-                        </td>
-                      </tr>
-                    ) : (
-                      botBlacklist?.map((user) => (
-                        <tr key={user.userId} className="text-[#DBDEE1]">
-                          <td className="py-4 font-mono text-sm">{user.userId}</td>
-                          <td className="py-4">{user.reason}</td>
-                          <td className="py-4 text-sm text-[#949BA4]">
-                            {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
-                          </td>
-                          <td className="py-4 text-right">
-                            <Button 
-                              variant="ghost" 
-                              size="sm"
-                              onClick={() => removeMutation.mutate(user.userId)}
-                              disabled={removeMutation.isPending}
-                              className="text-red-400 hover:text-red-500 hover:bg-red-500/10"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </motion.div>
           </div>
         </main>
       </div>

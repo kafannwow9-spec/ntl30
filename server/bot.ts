@@ -38,104 +38,6 @@ export const client = new Client({
   ] 
 });
 
-// Message based shortcuts
-client.on(Events.MessageCreate, async (message) => {
-  if (message.author.bot || !message.guild) return;
-
-  const shortcuts = await storage.getShortcuts(message.guild.id);
-  const args = message.content.trim().split(/\s+/);
-  const commandName = args.shift()?.toLowerCase();
-
-  const shortcut = shortcuts.find(s => s.shortcut.toLowerCase() === commandName);
-  if (shortcut) {
-    if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
-      return message.reply("ليس لديك صلاحية لاستخدام هذا الاختصار. ❌");
-    }
-
-    try {
-      if (shortcut.command === "timeout") {
-        const target = message.mentions.members?.first();
-        const durationStr = args[1];
-
-        if (!target || !durationStr) {
-          return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [المدة]\`\nمثال: \`${shortcut.shortcut} @user 1m\``);
-        }
-
-        const duration = parseDuration(durationStr);
-        await target.timeout(duration, `اختصار: ${shortcut.shortcut}`);
-        
-        const embed = new EmbedBuilder()
-          .setColor(0x00FF00)
-          .setTitle("تم إسكات العضو")
-          .setDescription(`تم إسكات ${target} لمدة ${durationStr}. ✅`)
-          .setTimestamp();
-        
-        await message.reply({ embeds: [embed] });
-      }
-      else if (shortcut.command === "warn") {
-        const target = message.mentions.members?.first();
-        const reason = args.slice(1).join(' ') || 'بدون سبب';
-        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [السبب]\``);
-        await storage.createWarning({ userId: target.id, reason, moderatorId: message.author.id });
-        const embed = new EmbedBuilder()
-          .setColor(0xFFFF00)
-          .setTitle("تم تحذير العضو")
-          .setDescription(`تم تحذير ${target}\nالسبب: ${reason} ✅`)
-          .setTimestamp();
-        await message.reply({ embeds: [embed] });
-      }
-      else if (shortcut.command === "ban") {
-        const target = message.mentions.members?.first();
-        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
-        await target.ban({ reason: `اختصار: ${shortcut.shortcut}` });
-        const embed = new EmbedBuilder()
-          .setColor(0xFF0000)
-          .setTitle("تم حظر العضو")
-          .setDescription(`تم حظر ${target} من السيرفر. ✅`)
-          .setTimestamp();
-        await message.reply({ embeds: [embed] });
-      }
-      else if (shortcut.command === "kick") {
-        const target = message.mentions.members?.first();
-        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
-        await target.kick(`اختصار: ${shortcut.shortcut}`);
-        const embed = new EmbedBuilder()
-          .setColor(0xFFA500)
-          .setTitle("تم طرد العضو")
-          .setDescription(`تم طرد ${target} من السيرفر. ✅`)
-          .setTimestamp();
-        await message.reply({ embeds: [embed] });
-      }
-      else if (shortcut.command === "nickname") {
-        const target = message.mentions.members?.first();
-        const newNick = args.slice(1).join(' ');
-        if (!target || !newNick) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user [الاسم الجديد]\``);
-        await target.setNickname(newNick);
-        const embed = new EmbedBuilder()
-          .setColor(0x00FFFF)
-          .setTitle("تم تغيير اللقب")
-          .setDescription(`تم تغيير لقب ${target} إلى ${newNick}. ✅`)
-          .setTimestamp();
-        await message.reply({ embeds: [embed] });
-      }
-      else if (shortcut.command === "warnings") {
-        const target = message.mentions.members?.first();
-        if (!target) return message.reply(`الاستخدام الصحيح: \`${shortcut.shortcut} @user\``);
-        const warnings = await storage.getWarnings(target.id);
-        const embed = new EmbedBuilder()
-          .setColor(0x5865F2)
-          .setTitle(`تحذيرات ${target.user.tag}`)
-          .setDescription(warnings.length ? warnings.map((w, i) => `${i + 1}. ${w.reason} (بواسطة <@${w.moderatorId}>)`).join('\n') : 'لا يوجد تحذيرات.')
-          .setTimestamp();
-        await message.reply({ embeds: [embed] });
-      }
-    } catch (err) {
-      console.error("Shortcut error:", err);
-      await message.reply("حدث خطأ أثناء تنفيذ الاختصار. تأكد من صلاحيات البوت.");
-    }
-    return;
-  }
-});
 
 const commands = [
   new SlashCommandBuilder()
@@ -263,8 +165,8 @@ function parseDuration(duration: string): number {
 }
 
 export async function startBot() {
-  if (!process.env.DISCORD_TOKEN || !process.env.CLIENT_ID) {
-    throw new Error("Missing DISCORD_TOKEN or CLIENT_ID");
+  if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) {
+    throw new Error("Missing DISCORD_TOKEN or DISCORD_CLIENT_ID");
   }
 
   const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
@@ -272,7 +174,7 @@ export async function startBot() {
   try {
     console.log('Started refreshing application (/) commands.');
     await rest.put(
-      Routes.applicationCommands(process.env.CLIENT_ID),
+      Routes.applicationCommands(process.env.DISCORD_CLIENT_ID),
       { body: commands },
     );
     console.log('Successfully reloaded application (/) commands.');
@@ -347,8 +249,6 @@ export async function startBot() {
         if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
           return message.reply('عذراً، تحتاج لصلاحيات مسؤول لتنفيذ هذا الأمر. ❌');
         }
-
-        const embed = new EmbedBuilder().setColor(0x00FF00);
         
         if (command === 'timeout') {
           const userMention = message.mentions.members?.first();
@@ -357,8 +257,7 @@ export async function startBot() {
             return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user [duration]\`\nمثال: \`${foundShortcut.shortcut} @user 1m\``);
           }
           await userMention.timeout(parseDuration(duration), `Shortcut by ${message.author.tag}`);
-          embed.setDescription(`✅ تم إعطاء تايم أوت لـ ${userMention} لمدة ${duration}`);
-          await message.reply({ embeds: [embed] });
+          await message.reply(`**تم إسكات <@${userMention.id}>, 🚫**`);
         } 
         else if (command === 'warn') {
           const userMention = message.mentions.members?.first();
@@ -369,36 +268,34 @@ export async function startBot() {
             reason, 
             moderatorId: message.author.id
           });
-          embed.setDescription(`✅ تم تحذير ${userMention}\nالسبب: ${reason}`);
-          await message.reply({ embeds: [embed] });
+          await message.reply(`**✅ تم تحذير <@${userMention.id}>**`);
         }
         else if (command === 'ban') {
           const userMention = message.mentions.members?.first();
           if (!userMention) return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user\``);
           await userMention.ban({ reason: `Shortcut by ${message.author.tag}` });
-          embed.setDescription(`✅ تم حظر ${userMention} من السيرفر.`);
-          await message.reply({ embeds: [embed] });
+          await message.reply(`**✅ تم حظر <@${userMention.id}> من السيرفر.**`);
         }
         else if (command === 'kick') {
           const userMention = message.mentions.members?.first();
           if (!userMention) return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user\``);
           await userMention.kick(`Shortcut by ${message.author.tag}`);
-          embed.setDescription(`✅ تم طرد ${userMention} من السيرفر.`);
-          await message.reply({ embeds: [embed] });
+          await message.reply(`**✅ تم طرد <@${userMention.id}> من السيرفر.**`);
         }
         else if (command === 'nickname') {
           const userMention = message.mentions.members?.first();
           const newNick = args.slice(1).join(' ');
           if (!userMention || !newNick) return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user [name]\``);
           await userMention.setNickname(newNick);
-          embed.setDescription(`✅ تم تغيير لقب ${userMention} إلى ${newNick}`);
-          await message.reply({ embeds: [embed] });
+          await message.reply(`**✅ تم تغيير لقب <@${userMention.id}> إلى ${newNick}**`);
         }
         else if (command === 'warnings') {
           const userMention = message.mentions.members?.first();
           if (!userMention) return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user\``);
           const warnings = await storage.getWarnings(userMention.id);
-          embed.setTitle(`تحذيرات ${userMention.user.tag}`)
+          const embed = new EmbedBuilder()
+               .setColor(0x00FF00)
+               .setTitle(`تحذيرات ${userMention.user.tag}`)
                .setDescription(warnings.length ? warnings.map((w, i) => `${i + 1}. ${w.reason} (بواسطة <@${w.moderatorId}>)`).join('\n') : 'لا يوجد تحذيرات.');
           await message.reply({ embeds: [embed] });
         }
