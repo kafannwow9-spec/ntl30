@@ -71,6 +71,40 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  app.get("/api/panels/:guildId", async (req, res) => {
+    const { guildId } = req.params;
+    const panels = await storage.getPanels();
+    // Filter by guild if needed, for now just returning all or implementing guild-specific storage
+    res.json(panels);
+  });
+
+  app.post("/api/panels/:guildId", async (req, res) => {
+    const { guildId } = req.params;
+    const { name, title, description, buttonName, welcomeMessage, supportRoleId, categoryId, requireReason } = req.body;
+    
+    if (!name || !title || !description || !buttonName || !supportRoleId || !categoryId) {
+      return res.status(400).send("Missing required panel fields");
+    }
+
+    await storage.createPanel({
+      name,
+      title,
+      description,
+      buttonName,
+      welcomeMessage: welcomeMessage || "أهلاً بك في التذكرة!",
+      supportRoles: [supportRoleId],
+      categoryId,
+      requireReason: !!requireReason
+    });
+    
+    res.json({ success: true });
+  });
+
+  app.delete("/api/panels/:guildId/:id", async (req, res) => {
+    // Implement delete panel logic if needed
+    res.json({ success: true });
+  });
+
   app.get("/api/shortcuts/:guildId", async (req, res) => {
     const { guildId } = req.params;
     const shortcuts = await storage.getShortcuts(guildId);
