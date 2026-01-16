@@ -219,30 +219,22 @@ export async function startBot() {
     const shortcuts = await storage.getShortcuts(message.guildId!);
     const lowerContent = message.content.toLowerCase();
     
+    // Exact shortcut match or shortcut followed by a space
     const foundShortcut = shortcuts.find(s => {
       const sLower = s.shortcut.toLowerCase();
       return lowerContent === sLower || lowerContent.startsWith(sLower + ' ');
     });
 
     if (foundShortcut) {
+      // Prevent double execution from multiple listeners or re-emits
+      if ((message as any)._shortcutProcessed) return;
+      (message as any)._shortcutProcessed = true;
+
       const args = message.content.slice(foundShortcut.shortcut.length).trim().split(/\s+/);
       const command = foundShortcut.command;
 
       // Special case: lock/unlock are excluded from shortcuts (as requested)
       if (command === 'lock' || command === 'unlock') return;
-
-      // If no arguments, show help/all shortcuts
-      if (args.length === 0 || (args.length === 1 && args[0] === '')) {
-        const allShortcuts = shortcuts.filter(s => s.command !== 'lock' && s.command !== 'unlock');
-        const embed = new EmbedBuilder()
-          .setTitle('قائمة الاختصارات المتاحة')
-          .setColor(0x5865F2)
-          .setDescription(allShortcuts.map(s => `**${s.shortcut}** -> \`${s.command}\``).join('\n') || 'لا توجد اختصارات مضافة.')
-          .setFooter({ text: `مثال لاستخدام الأمر: ${foundShortcut.shortcut} @user 1d` });
-        
-        await message.reply({ embeds: [embed] });
-        return;
-      }
 
       // Execute logic based on command
       try {
@@ -252,11 +244,15 @@ export async function startBot() {
         
         if (command === 'timeout') {
           const userMention = message.mentions.members?.first();
-          const duration = args[1]; // e.g., 1m, 1h
-          if (!userMention || !duration) {
-            return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user [duration]\`\nمثال: \`${foundShortcut.shortcut} @user 1m\``);
+          // Find the duration argument (e.g., 1m, 1h) anywhere in the message
+          const durationStr = args.find(arg => /^\d+[smhd]$/.test(arg));
+          
+          if (!userMention || !durationStr) {
+            return message.reply(`الاستخدام الصحيح: \`${foundShortcut.shortcut} @user [المدة]\`\nمثال: \`${foundShortcut.shortcut} @user 1m\``);
           }
-          await userMention.timeout(parseDuration(duration), `Shortcut by ${message.author.tag}`);
+
+          const duration = parseDuration(durationStr);
+          await userMention.timeout(duration, `Shortcut by ${message.author.tag}`);
           await message.reply(`**تم إسكات <@${userMention.id}>, 🚫**`);
         } 
         else if (command === 'warn') {
